@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Video Call</title>
+</head>
+<body>
+    <h1>Video Call with {{usernameString}}</h1>
+    <!-- Add video call logic here -->
+    <video id="local-video" width="400" height="300"></video>
+    <video id="remote-video" width="400" height="300"></video>
+
+    <script>
+        // Get the username from the URL parameter
+        const username = new URLSearchParams(window.location.search).get('username');
+        const usernameString = username.toString();
+
+        // Add video call logic here
+        // For example, you can use WebRTC to establish a video call
+        navigator.mediaDevices.getUserMedia({ video: true, audio: true })
+            .then(stream => {
+                document.getElementById('local-video').srcObject = stream;
+
+                // Create a peer connection
+                const pc = new RTCPeerConnection();
+
+                // Add event listeners for ice candidates and stream changes
+                pc.onicecandidate = event => {
+                    if (event.candidate) {
+                        // Send the ice candidate to the other peer
+                        socket.emit('iceCandidate', event.candidate);
+                    }
+                };
+
+                pc.onaddstream = event => {
+                    document.getElementById('remote-video').srcObject = event.stream;
+                };
+
+                // Create an offer and send it to the other peer
+                pc.createOffer()
+                    .then(offer => {
+                        return pc.setLocalDescription(new RTCSessionDescription({ type: 'offer', sdp: offer }));
+                    })
+                    .then(() => {
+                        socket.emit('offer', pc.localDescription);
+                    })
+                    .catch(error => {
+                        console.error('Error creating offer:', error);
+                    });
+            })
+            .catch(error => {
+                console.error('Error getting user media:', error);
+            });
+    </script>
+</body>
+</html>
